@@ -8,11 +8,11 @@ public class TowerUIManager : MonoBehaviour
     Camera mainCamera;
     VisualElement fill;
 
-    void Start()
+    void OnEnable()
     {
-        mainCamera = Camera.main;
         towerUI.enabled = true;
 
+        // rootから各UI要素を検索、取得
         var root = towerUI.rootVisualElement;
         fill = root.Q<VisualElement>("Fill");
 
@@ -20,6 +20,16 @@ public class TowerUIManager : MonoBehaviour
         {
             Debug.LogError("VisualElement is null");
         }
+    }
+
+    void OnDisable()
+    {
+        towerUI.enabled = false;
+    }
+
+    void Start()
+    {
+        mainCamera = Camera.main;
     }
 
     void Update()

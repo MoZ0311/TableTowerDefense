@@ -16,6 +16,8 @@ public class BootUIManager : MonoBehaviour
 
     void OnEnable()
     {
+        bootUI.enabled = true;
+
         // rootから各UI要素を検索、取得
         var root = bootUI.rootVisualElement;
         planeDetection = root.Q<Button>("plane");
@@ -30,6 +32,8 @@ public class BootUIManager : MonoBehaviour
     {
         // イベント解除
         RemoveEvent();
+
+        bootUI.enabled = false;
     }
 
     /// <summary>

@@ -20,6 +20,8 @@ public class TableBoundingUIManager : MonoBehaviour
 
     void OnEnable()
     {
+        tableBoundingUI.enabled = true;
+
         // rootから各UI要素を検索、取得
         var root = tableBoundingUI.rootVisualElement;
         finalizeButton = root.Q<Button>("FinalizeButton");
@@ -33,6 +35,8 @@ public class TableBoundingUIManager : MonoBehaviour
     {
         // イベント解除
         RemoveEvent();
+
+        tableBoundingUI.enabled = false;
     }
 
     void Update()
