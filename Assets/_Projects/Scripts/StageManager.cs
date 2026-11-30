@@ -22,7 +22,7 @@ public class StageManager : MonoBehaviour
     [SerializeField] MarkerTracking markerTracking;
     [SerializeField] StageMeshGenerator stageMeshGenerator;
 
-    public Action<Transform> OnStageFinalized;
+    public event Action<Transform> OnStageFinalized;
 
     public bool CanFinalizeStage
     {
@@ -221,6 +221,9 @@ public class StageManager : MonoBehaviour
         // 各種認識を切る
         boundaryPlaneManager.enabled = false;
         markerTracking.enabled = false;
+
+        // LineRendererも切る
+        lineRenderer.enabled = false;
 
         // 現在の境界頂点の情報で上書きする
         finalizedBoundaryPoints.Clear();

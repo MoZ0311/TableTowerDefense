@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 2994261256968365369}
   - component: {fileID: 7118860965494846352}
   - component: {fileID: 7708287488115707754}
-  - component: {fileID: 7780138436748959283}
+  - component: {fileID: 1331435767211622782}
   - component: {fileID: 537003942893231923}
   m_Layer: 6
   m_Name: Enemy
@@ -48,12 +48,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3047dbfc0373f5940b6e9e70a82704fc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyDummy
-  moveSpeed: 0.1
-  maxHealth: 2
-  attackDamage: 5
+  moveSpeed: 0.05
+  maxHealth: 1
+  attackDamage: 1
   attackRange: 0.08
-  attackInterval: 0.1
-  rotateSpeed: 1000
+  attackInterval: 1
+  rotateSpeed: 720
 --- !u!33 &7118860965494846352
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -111,8 +111,8 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &7780138436748959283
-BoxCollider:
+--- !u!136 &1331435767211622782
+CapsuleCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -129,8 +129,10 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
+  serializedVersion: 2
+  m_Radius: 0.5
+  m_Height: 1
+  m_Direction: 1
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!54 &537003942893231923
 Rigidbody:

@@ -3,20 +3,31 @@ using System.Collections.Generic;
 
 public class EnemySpawner : MonoBehaviour
 {
-    [SerializeField] Enemy enemyPrefab;
+    public enum EnemyType
+    {
+        Standard,
+        Boss
+    }
+
+    [Header("Prefabs")]
+    [SerializeField] Enemy standardEnemyPrefab;
+    [SerializeField] Enemy bossEnemyPrefab;
+
+    [Header("Settings")]
     [SerializeField] Transform enemyRoot;
-    [SerializeField] float spawnHeight = 0.1f;
-    [SerializeField] int maxAttempts = 100;
+    [SerializeField] float spawnHeight;
+    [SerializeField] float spawnInsetRatio;
+    [SerializeField] int maxAttempts;
 
     /// <summary>
     /// ステージ内に指定数の敵を生成する
     /// boundaryPointsはBoardRootローカル座標
     /// </summary>
-    public void SpawnEnemies(IReadOnlyList<Vector3> boundaryPoints, int spawnCount)
+    public Enemy[] SpawnEnemies(IReadOnlyList<Vector3> boundaryPoints, EnemyType enemyType, int spawnCount)
     {
         if (boundaryPoints == null || boundaryPoints.Count < 3)
         {
-            return;
+            return null;
         }
 
         if (!TryGetBounds(
@@ -25,11 +36,12 @@ public class EnemySpawner : MonoBehaviour
             out float maxX,
             out float minZ,
             out float maxZ))
-            return;
+        {
+            return null;
+        }
 
-        int spawnedCount = 0;
-
-        for (int i = 0; i < spawnCount; i++)
+        Enemy[] enemies = new Enemy[spawnCount];
+        for (int i = 0; i < spawnCount; ++i)
         {
             if (!TryGetSpawnPosition(
                 boundaryPoints,
@@ -41,13 +53,26 @@ public class EnemySpawner : MonoBehaviour
                 break;
             }
 
-            var enemy = Instantiate(enemyPrefab, enemyRoot, false);
-            enemy.transform.localPosition = spawnPosition;
+            Enemy spawnEnemy;
+            switch (enemyType)
+            {
+                case EnemyType.Standard:
+                    spawnEnemy = standardEnemyPrefab;
+                    break;
 
-            spawnedCount++;
+                case EnemyType.Boss:
+                    spawnEnemy = bossEnemyPrefab;
+                    break;
+
+                default:
+                    return null;
+            }
+            var enemy = Instantiate(spawnEnemy, enemyRoot, false);
+            enemy.transform.localPosition = spawnPosition;
+            enemies[i] = enemy;
         }
 
-        Debug.Log($"Spawned {spawnedCount} enemies.");
+        return enemies;
     }
 
     bool TryGetBounds(
@@ -83,18 +108,103 @@ public class EnemySpawner : MonoBehaviour
     {
         spawnPosition = Vector3.zero;
 
-        for (int i = 0; i < maxAttempts; i++)
+        // ステージの短辺を基準に内側への距離を決める
+        float stageSize = Mathf.Min(maxX - minX, maxZ - minZ);
+        float insetDistance = stageSize * spawnInsetRatio;
+
+        // ポリゴンの頂点順から内側の方向を判定する
+        float signedArea = 0f;
+
+        for (int i = 0; i < boundaryPoints.Count; i++)
         {
-            float x = Random.Range(minX, maxX);
-            float z = Random.Range(minZ, maxZ);
+            Vector3 a = boundaryPoints[i];
+            Vector3 b = boundaryPoints[(i + 1) % boundaryPoints.Count];
 
-            Vector3 candidate = new(x, 0f, z);
+            signedArea += a.x * b.z - b.x * a.z;
+        }
 
-            if (IsInsidePolygon(candidate, boundaryPoints))
+        if (Mathf.Approximately(signedArea, 0f))
+        {
+            return false;
+        }
+
+        // ポリゴンの周長を取得
+        float perimeter = 0f;
+        for (int i = 0; i < boundaryPoints.Count; i++)
+        {
+            Vector3 a = boundaryPoints[i];
+            Vector3 b = boundaryPoints[(i + 1) % boundaryPoints.Count];
+            perimeter += Vector3.Distance(a, b);
+        }
+
+        if (perimeter <= 0f)
+        {
+            return false;
+        }
+
+        for (int attempt = 0; attempt < maxAttempts; attempt++)
+        {
+            // 辺の長さに比例してランダムな辺を選択
+            float randomDistance = Random.Range(0f, perimeter);
+            int selectedEdge = -1;
+
+            for (int i = 0; i < boundaryPoints.Count; i++)
             {
-                spawnPosition = candidate + Vector3.up * spawnHeight;
-                return true;
+                Vector3 a = boundaryPoints[i];
+                Vector3 b = boundaryPoints[(i + 1) % boundaryPoints.Count];
+
+                float edgeLength = Vector3.Distance(a, b);
+                randomDistance -= edgeLength;
+
+                if (randomDistance <= 0f)
+                {
+                    selectedEdge = i;
+                    break;
+                }
             }
+
+            if (selectedEdge < 0)
+            {
+                continue;
+            }
+
+            Vector3 start = boundaryPoints[selectedEdge];
+            Vector3 end = boundaryPoints[(selectedEdge + 1) % boundaryPoints.Count];
+            Vector3 edge = end - start;
+
+            if (edge.sqrMagnitude <= Mathf.Epsilon)
+            {
+                continue;
+            }
+
+            // 選択した辺上のランダムな位置
+            Vector3 candidate = Vector3.Lerp(start, end, Random.value);
+
+            // 辺の内側を向く法線を取得
+            Vector3 inwardNormal;
+
+            if (signedArea > 0f)
+            {
+                // 反時計回り
+                inwardNormal = new Vector3(-edge.z, 0f, edge.x).normalized;
+            }
+            else
+            {
+                // 時計回り
+                inwardNormal = new Vector3(edge.z, 0f, -edge.x).normalized;
+            }
+
+            // 境界から内側へ移動
+            candidate += inwardNormal * insetDistance;
+
+            // 凹形状などで外側に出ていないか確認
+            if (!IsInsidePolygon(candidate, boundaryPoints))
+            {
+                continue;
+            }
+
+            spawnPosition = candidate + Vector3.up * spawnHeight;
+            return true;
         }
 
         return false;

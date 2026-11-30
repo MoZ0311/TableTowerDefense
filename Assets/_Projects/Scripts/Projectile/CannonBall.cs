@@ -35,6 +35,11 @@ public class CannonBall : Projectile
             cannonBallSequence.Kill();
             Explode();
         }
+        else if (other.TryGetComponent(out EnemyBoss boss))
+        {
+            cannonBallSequence.Kill();
+            Explode();
+        }
     }
 
     void ShootCannonBall()

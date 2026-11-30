@@ -1,10 +1,11 @@
+using DG.Tweening;
 using UnityEngine;
 
 public abstract class Enemy : MonoBehaviour
 {
     protected enum EnemyState
     {
-        None,
+        Wait,
         Move,
         Attack,
         Skill,
@@ -30,10 +31,10 @@ public abstract class Enemy : MonoBehaviour
         if (tower == null)
         {
             Debug.LogError("Tower Not Found");
-            //Destroy(gameObject);
+            Destroy(gameObject);
         }
 
-        tower.OnTowerDestroyed += () => enemyState = EnemyState.None;
+        tower.OnTowerDestroyed += SetWaitState;
 
         // ステータスの初期化
         InitializeStatus();
@@ -41,12 +42,13 @@ public abstract class Enemy : MonoBehaviour
 
     void OnDisable()
     {
-        if (tower != null)
-        {
-            tower.OnTowerDestroyed -= () => enemyState = EnemyState.None;
-        }
+        tower.OnTowerDestroyed -= SetWaitState;
     }
 
+    /// <summary>
+    /// 各種初期化処理
+    /// 最初はMoveステートから開始
+    /// </summary>
     void InitializeStatus()
     {
         target = tower.transform;
@@ -59,6 +61,10 @@ public abstract class Enemy : MonoBehaviour
     {
         switch (enemyState)
         {
+            case EnemyState.Wait:
+                UpdateWait();
+                break;
+
             case EnemyState.Move:
                 UpdateMove();
                 break;
@@ -67,15 +73,93 @@ public abstract class Enemy : MonoBehaviour
                 UpdateAttack();
                 break;
 
-            
+            case EnemyState.Skill:
+            case EnemyState.Die:
             default:
                 return;
         }
-        UpdateState();
     }
 
+    /// <summary>
+    /// 待機中の処理
+    /// </summary>
+    protected virtual void UpdateWait()
+    {
+        Wait();
+    }
+
+    protected virtual void Wait()
+    {
+        LookTarget();
+    }
+
+    /// <summary>
+    /// 移動中の処理
+    /// </summary>
+    protected virtual void UpdateMove()
+    {
+        Move();
+
+        float distance = Vector3.Distance(transform.position, target.position);
+        if (distance <= attackRange)
+        {
+            enemyState = EnemyState.Attack;
+        }
+    }
+
+    protected virtual void Move()
+    {
+        transform.position = Vector3.MoveTowards(transform.position, LookTarget(), moveSpeed * Time.deltaTime);
+    }
+
+    /// <summary>
+    /// 攻撃中の処理
+    /// </summary>
+    protected virtual void UpdateAttack()
+    {
+        attackTimer -= Time.deltaTime;
+        if (attackTimer <= 0)
+        {
+            Attack();
+            attackTimer = attackInterval;
+        }
+
+        float distance = Vector3.Distance(transform.position, target.position);
+        if (distance > attackRange)
+        {
+            enemyState = EnemyState.Move;
+        }
+    }
+
+    protected virtual void Attack()
+    {
+        tower.TakeDamage(attackDamage);
+    }
+
+    /// <summary>
+    /// ターゲットの方向を向く処理
+    /// </summary>
+    /// <returns>高さを自分基準に補正した、ターゲット座標</returns>
+    Vector3 LookTarget()
+    {
+        Vector3 targetPosition = target.position;
+        targetPosition.y = transform.position.y;
+        transform.LookAt(targetPosition);
+
+        return targetPosition;
+    }
+
+    /// <summary>
+    /// 被ダメージ処理
+    /// </summary>
+    /// <param name="damageAmount">被ダメージ量</param>
     public virtual void TakeDamage(float damageAmount)
     {
+        if (enemyState == EnemyState.Die)
+        {
+            return;
+        }
+
         // 0以下にならないように調整
         currentHealth = Mathf.Max(0, currentHealth - damageAmount);
         if (currentHealth <= 0)
@@ -90,37 +174,9 @@ public abstract class Enemy : MonoBehaviour
         Destroy(gameObject);
     }
 
-    void UpdateState()
+    void SetWaitState()
     {
-        if (enemyState == EnemyState.None)
-        {
-            return;
-        }
-
-        float distance = Vector3.Distance(transform.position, target.position);
-        if (distance <= attackRange)
-        {
-            enemyState = EnemyState.Attack;
-        }
-        else
-        {
-            enemyState = EnemyState.Move;
-        }
-    }
-
-    protected virtual void UpdateMove()
-    {
-        transform.position = Vector3.MoveTowards(transform.position, target.position, moveSpeed * Time.deltaTime);
-    }
-
-    protected virtual void UpdateAttack()
-    {
-        attackTimer -= Time.deltaTime;
-        if (attackTimer <= 0)
-        {
-            tower.TakeDamage(attackDamage);
-            attackTimer = attackInterval;
-        }
+        enemyState = EnemyState.Wait;
     }
 
     void OnDrawGizmos()

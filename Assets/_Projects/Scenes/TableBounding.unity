@@ -269,9 +269,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8a2140847d07d944b8b3d7dfc870fbc5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemySpawner
-  enemyPrefab: {fileID: 2994261256968365369, guid: 0ca179c509cfc8844b602bd4c0f3403b, type: 3}
+  standardEnemyPrefab: {fileID: 2994261256968365369, guid: 0ca179c509cfc8844b602bd4c0f3403b, type: 3}
+  bossEnemyPrefab: {fileID: 1606673306453539742, guid: abad91996c19cde4f98b5e0463048756, type: 3}
   enemyRoot: {fileID: 1180403212}
   spawnHeight: 0.05
+  spawnInsetRatio: 0.1
   maxAttempts: 100
 --- !u!1 &118077938
 GameObject:
@@ -746,9 +748,13 @@ MonoBehaviour:
   towerInGamePrefab: {fileID: 6898308535709006961, guid: aaeadfca0238648418d870e87abf58e3, type: 3}
   towerRoot: {fileID: 1287564591}
   enemySpawner: {fileID: 41945724}
-  gameUI: {fileID: 1018766186}
-  tableBoundingUI: {fileID: 1253368018}
-  resultUI: {fileID: 1122631881}
+  timeLimit: 20
+  maxEnemyCount: 5
+  spawnCount: 3
+  spawnInterval: 1
+  gameUI: {fileID: 1018766189}
+  tableBoundingUI: {fileID: 1253368021}
+  resultUI: {fileID: 1122631884}
 --- !u!4 &656812210
 Transform:
   m_ObjectHideFlags: 0
@@ -1163,6 +1169,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameUIManager
   gameUI: {fileID: 1018766187}
   cannonController: {fileID: 362935192}
+  gameManager: {fileID: 656812209}
 --- !u!1 &1122631881
 GameObject:
   m_ObjectHideFlags: 0
@@ -1232,6 +1239,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ResultUIManager
   resultUI: {fileID: 1122631882}
+  gameManager: {fileID: 656812209}
 --- !u!1 &1180403211
 GameObject:
   m_ObjectHideFlags: 0

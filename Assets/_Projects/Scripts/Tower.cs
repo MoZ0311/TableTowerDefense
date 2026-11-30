@@ -15,12 +15,16 @@ public class Tower : MonoBehaviour
     [SerializeField] float randomness = 90;
     float currentHealth;
     public float HealthRatio { get => currentHealth / maxHealth; }
-
-    public Action OnTowerDestroyed;
+    public event Action OnTowerDestroyed;
 
     void OnEnable()
     {
         currentHealth = maxHealth;
+    }
+
+    void OnDisable()
+    {
+        towerVisual.transform.DOComplete();
     }
 
     public void TakeDamage(float damageAmount)

@@ -5,12 +5,15 @@ using Scene = SceneChanger.Scene;
 public class ResultUIManager : MonoBehaviour
 {
     [SerializeField] UIDocument resultUI;
+    [SerializeField] GameManager gameManager;
     Label resultLabel;
     Button titleButton;
     Button retryButton;
 
     void OnEnable()
     {
+        resultUI.enabled = true;
+
         // rootから各UI要素を検索、取得
         var root = resultUI.rootVisualElement;
         resultLabel = root.Q<Label>();
@@ -19,12 +22,16 @@ public class ResultUIManager : MonoBehaviour
 
         // イベント登録
         AddEvent();
+
+        UpdateText();
     }
 
     void OnDisable()
     {
         // イベント解除
         RemoveEvent();
+
+        resultUI.enabled = false;
     }
 
     /// <summary>
@@ -62,6 +69,24 @@ public class ResultUIManager : MonoBehaviour
         // クリック時イベントの解除
         titleButton.clicked -= OnClickedTitleButton;
         retryButton.clicked -= OnClickedRetryButton;
+    }
+
+    void UpdateText()
+    {
+        if (resultLabel == null ||
+            gameManager == null)
+        {
+            Debug.LogError("component is null");
+        }
+
+        if (gameManager.HasWonGame)
+        {
+            resultLabel.text = "ゲームクリア!!";
+        }
+        else
+        {
+            resultLabel.text = "ゲームオーバー";
+        }
     }
 
     void OnClickedTitleButton()
