@@ -4,7 +4,7 @@
 
 ![proposal.jpg](Documents/Images/proposal.jpg)
 
-[![デモリール](https://youtube.com)](https://youtu.be/Ul5f1HgAaEU?si=szaMmx29Gq84pq9M)
+[デモ動画 : YouTubeリンク](https://youtu.be/Ul5f1HgAaEU?si=szaMmx29Gq84pq9M)
 
 ## 1. 作品概要
 
