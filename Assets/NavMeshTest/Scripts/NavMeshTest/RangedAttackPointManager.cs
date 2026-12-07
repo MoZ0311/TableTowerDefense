@@ -7,16 +7,13 @@ using UnityEngine.AI;
 /// </summary>
 public class RangedAttackPointManager : MonoBehaviour
 {
-    [Header("障害物")]
-    [SerializeField] private List<BoxCollider> obstacles = new List<BoxCollider>();
-
     [Header("ポイント設定")]
     [SerializeField] private float pointSpacing = 2f;
 
     [Header("NavMesh設定")]
     [SerializeField] private float navMeshSampleDistance = 1f;
 
-    // 狙撃ポイント一覧
+    private readonly List<BoxCollider> obstacles = new List<BoxCollider>();
     private readonly List<AttackPoint> attackPoints = new List<AttackPoint>();
 
     private class AttackPoint
@@ -33,15 +30,20 @@ public class RangedAttackPointManager : MonoBehaviour
         }
     }
 
-    private void Start()
+    /// <summary>
+    /// 初期化。外部から障害物を受け取る。
+    /// </summary>
+    public void Initialize(List<BoxCollider> obstacles)
     {
+        this.obstacles.Clear();
+        this.obstacles.AddRange(obstacles);
+
         GenerateAttackPoints();
     }
 
     /// <summary>
     /// 障害物の上面に狙撃ポイントを生成する。
     /// </summary>
-    [ContextMenu("狙撃ポイントを生成")]
     private void GenerateAttackPoints()
     {
         attackPoints.Clear();
@@ -55,7 +57,6 @@ public class RangedAttackPointManager : MonoBehaviour
             float width = bounds.size.x;
             float depth = bounds.size.z;
 
-            // 広い方向にポイントを並べる
             bool alongX = width >= depth;
             float length = alongX ? width : depth;
 
@@ -71,7 +72,6 @@ public class RangedAttackPointManager : MonoBehaviour
                 Vector3 position = bounds.center;
                 position.y = bounds.max.y;
 
-                // 障害物の端から少し内側にポイントを生成する
                 float margin = 0.5f;
 
                 if (alongX)
@@ -89,7 +89,6 @@ public class RangedAttackPointManager : MonoBehaviour
                     position.z = Mathf.Lerp(minZ, maxZ, t);
                 }
 
-                // ポイントの位置をSceneビューで確認する
                 Debug.DrawLine(
                     position,
                     position + Vector3.up * 0.5f,
@@ -100,7 +99,6 @@ public class RangedAttackPointManager : MonoBehaviour
                 attackPoints.Add(new AttackPoint(position, obstacle));
             }
         }
-
     }
 
     /// <summary>

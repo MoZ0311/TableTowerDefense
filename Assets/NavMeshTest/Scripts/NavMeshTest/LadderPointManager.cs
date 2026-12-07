@@ -9,12 +9,10 @@ public class LadderPointManager : MonoBehaviour
     [Header("タワー")]
     [SerializeField] private GameObject tower;
 
-    [Header("障害物")]
-    [SerializeField] private List<BoxCollider> obstacles = new List<BoxCollider>();
-
     [Header("ポイント設定")]
     [SerializeField] private float pointSpacing = 1.5f;
 
+    private readonly List<BoxCollider> obstacles = new List<BoxCollider>();
     private readonly List<LadderPoint> points = new List<LadderPoint>();
 
     private class LadderPoint
@@ -23,6 +21,10 @@ public class LadderPointManager : MonoBehaviour
         public BoxCollider Obstacle;
         public LadderEnemy UsingEnemy;
         public bool IsCompleted;
+
+        public GameObject LadderObject;
+        public float BuildProgress;
+        public float ObstacleHeight;
 
         public LadderPoint(Vector3 position, BoxCollider obstacle)
         {
@@ -33,6 +35,14 @@ public class LadderPointManager : MonoBehaviour
 
     private void Start()
     {
+        CalculatePoints();
+    }
+
+    public void Initialize(List<BoxCollider> obstacles)
+    {
+        this.obstacles.Clear();
+        this.obstacles.AddRange(obstacles);
+
         CalculatePoints();
     }
 
@@ -56,7 +66,8 @@ public class LadderPointManager : MonoBehaviour
 
             List<Vector3> positions = CalculateObstaclePoints(obstacle);
 
-            foreach (Vector3 position in positions) points.Add(new LadderPoint(position, obstacle));
+            foreach (Vector3 position in positions)
+                points.Add(new LadderPoint(position, obstacle));
         }
     }
 
@@ -69,7 +80,10 @@ public class LadderPointManager : MonoBehaviour
 
         bool useXFace = Mathf.Abs(towerPosition.x - center.x) > Mathf.Abs(towerPosition.z - center.z);
 
-        float width = useXFace ? t.TransformVector(Vector3.forward * size.z).magnitude : t.TransformVector(Vector3.right * size.x).magnitude;
+        float width = useXFace
+            ? t.TransformVector(Vector3.forward * size.z).magnitude
+            : t.TransformVector(Vector3.right * size.x).magnitude;
+
         int count = Mathf.Max(1, Mathf.FloorToInt(width / Mathf.Max(pointSpacing, 0.01f)) + 1);
 
         return CreatePoints(obstacle, count, useXFace, towerPosition);
@@ -86,7 +100,10 @@ public class LadderPointManager : MonoBehaviour
 
         if (useXFace)
         {
-            float x = towerPosition.x > center.x ? center.x - size.x * 0.5f : center.x + size.x * 0.5f;
+            float x = towerPosition.x > center.x
+                ? center.x - size.x * 0.5f
+                : center.x + size.x * 0.5f;
+
             float min = center.z - size.z * 0.5f * widthRatio;
             float max = center.z + size.z * 0.5f * widthRatio;
 
@@ -98,7 +115,10 @@ public class LadderPointManager : MonoBehaviour
         }
         else
         {
-            float z = towerPosition.z > center.z ? center.z - size.z * 0.5f : center.z + size.z * 0.5f;
+            float z = towerPosition.z > center.z
+                ? center.z - size.z * 0.5f
+                : center.z + size.z * 0.5f;
+
             float min = center.x - size.x * 0.5f * widthRatio;
             float max = center.x + size.x * 0.5f * widthRatio;
 
@@ -140,6 +160,7 @@ public class LadderPointManager : MonoBehaviour
 
         nearest.UsingEnemy = enemy;
         targetPoint = nearest.Position;
+
         return true;
     }
 
@@ -162,6 +183,60 @@ public class LadderPointManager : MonoBehaviour
     }
 
     /// <summary>
+    /// 梯子の制作データを取得する。
+    /// </summary>
+    public bool TryGetLadderData(LadderEnemy enemy, out GameObject ladderObject, out float progress, out float height)
+    {
+        ladderObject = null;
+        progress = 0f;
+        height = 0f;
+
+        foreach (LadderPoint point in points)
+        {
+            if (point.UsingEnemy != enemy) continue;
+
+            ladderObject = point.LadderObject;
+            progress = point.BuildProgress;
+            height = point.ObstacleHeight;
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 梯子のオブジェクトを登録する。
+    /// </summary>
+    public void SetLadderObject(LadderEnemy enemy, GameObject ladderObject, float height)
+    {
+        foreach (LadderPoint point in points)
+        {
+            if (point.UsingEnemy != enemy) continue;
+
+            point.LadderObject = ladderObject;
+            point.ObstacleHeight = height;
+
+            return;
+        }
+    }
+
+    /// <summary>
+    /// 梯子の制作進捗を保存する。
+    /// </summary>
+    public void SetBuildProgress(LadderEnemy enemy, float progress)
+    {
+        foreach (LadderPoint point in points)
+        {
+            if (point.UsingEnemy != enemy) continue;
+
+            point.BuildProgress = Mathf.Clamp01(progress);
+
+            return;
+        }
+    }
+
+    /// <summary>
     /// 梯子が完成したポイントを登録する。
     /// </summary>
     public void CompletePoint(LadderEnemy enemy)
@@ -170,8 +245,10 @@ public class LadderPointManager : MonoBehaviour
         {
             if (point.UsingEnemy != enemy) continue;
 
+            point.BuildProgress = 1f;
             point.IsCompleted = true;
             point.UsingEnemy = null;
+
             return;
         }
     }
@@ -186,6 +263,7 @@ public class LadderPointManager : MonoBehaviour
             if (point.UsingEnemy != enemy) continue;
 
             point.UsingEnemy = null;
+
             return;
         }
     }

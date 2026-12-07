@@ -1,118 +1,105 @@
-using Unity.AI.Navigation;
+using System.Collections.Generic;
 using UnityEngine;
+using DG.Tweening;
+using Unity.AI.Navigation;
 
-/// <summary>
-/// 梯子の見た目を管理するクラス。
-/// </summary>
 public class LadderVisual : MonoBehaviour
 {
-    private Vector3 initialScale;
+    [Header("梯子設定")]
+    [SerializeField] private float ladderWidth = 0.2f;
+    [SerializeField] private float railThickness = 0.02f;
+    [SerializeField] private float rungThickness = 0.02f;
+    [SerializeField] private float rungDepth = 0.02f;
+    [SerializeField] private float rungSpacing = 0.2f;
+    [SerializeField] private Material ladderMaterial;
 
-    private float initialWorldHeight;
-
-    private float initialBottomY;
-
-    private bool isInitialized;
+    private Transform leftRail;
+    private Transform rightRail;
+    private float nextRungHeight;
 
     private NavMeshLink navMeshLink;
+    private readonly List<GameObject> rungs = new();
 
     private void Awake()
     {
-        Initialize();
-
         navMeshLink = GetComponent<NavMeshLink>();
 
         if (navMeshLink != null)
-        {
             navMeshLink.enabled = false;
-        }
+
+        CreateRails();
+        nextRungHeight = rungSpacing;
     }
 
-    private void Initialize()
+    // 左右の柱を生成
+    private void CreateRails()
     {
-        if (isInitialized) return;
+        leftRail = CreateCube("LeftRail").transform;
+        rightRail = CreateCube("RightRail").transform;
 
-        initialScale = transform.localScale;
+        leftRail.localPosition = Vector3.left * ladderWidth * 0.5f;
+        rightRail.localPosition = Vector3.right * ladderWidth * 0.5f;
 
-        Renderer renderer = GetComponentInChildren<Renderer>();
+        leftRail.localScale = new Vector3(railThickness, 0f, railThickness);
+        rightRail.localScale = new Vector3(railThickness, 0f, railThickness);
+    }
 
-        if (renderer == null)
+    // 梯子の高さを更新
+    public void SetHeight(float height)
+    {
+        // 左右の柱を伸ばす
+        leftRail.localScale = new Vector3(railThickness, height, railThickness);
+        rightRail.localScale = new Vector3(railThickness, height, railThickness);
+
+        leftRail.localPosition = new Vector3(-ladderWidth * 0.5f, height * 0.5f, 0f);
+        rightRail.localPosition = new Vector3(ladderWidth * 0.5f, height * 0.5f, 0f);
+
+        // NavMeshLinkの終点の高さを更新
+        if (navMeshLink != null)
         {
-            Debug.LogError($"{name}: 梯子にRendererがありません。", this);
-
-            return;
+            Vector3 endPoint = navMeshLink.endPoint;
+            endPoint.y = height;
+            navMeshLink.endPoint = endPoint;
         }
 
-        initialWorldHeight = renderer.bounds.size.y;
-
-        initialBottomY = renderer.bounds.min.y;
-
-        if (initialWorldHeight <= 0.0001f)
+        // 高さに応じて横棒を追加
+        while (height >= nextRungHeight + rungThickness * 0.5f)
         {
-            Debug.LogError($"{name}: 梯子の元の高さが0に近すぎます。", this);
-
-            return;
+            CreateRung(nextRungHeight);
+            nextRungHeight += rungSpacing;
         }
-
-        isInitialized = true;
     }
 
-
-    /// <summary>
-    /// 梯子の高さをワールド単位で設定する。
-    /// </summary>
-    /// <param name="targetHeight">目標とする高さ</param>
-    public void SetHeight(float targetHeight)
+    // 横棒を生成
+    private void CreateRung(float height)
     {
-        if (!isInitialized) return;
+        GameObject rung = CreateCube("Rung");
 
-        targetHeight = Mathf.Max(0f, targetHeight);
+        rung.transform.localPosition = new Vector3(0f, height, 0f);
+        rung.transform.localScale = new Vector3(ladderWidth, rungThickness, rungDepth);
 
-        float scaleMultiplier = targetHeight / initialWorldHeight;
-
-        Vector3 newScale = initialScale;
-
-        newScale.y = initialScale.y * scaleMultiplier;
-
-        transform.localScale = newScale;
-
-        Renderer renderer = GetComponentInChildren<Renderer>();
-
-        if (renderer == null) return;
-
-        float currentBottomY = renderer.bounds.min.y;
-
-        float bottomOffset = initialBottomY - currentBottomY;
-
-        transform.position += Vector3.up * bottomOffset;
-
-        UpdateNavMeshLink(targetHeight);
+        rungs.Add(rung);
     }
 
-    /// <summary>
-    /// はしごの高さに合わせてNavMeshLinkを更新する(Y座標だけ)
-    /// </summary>
-    public void UpdateNavMeshLink(float height)
+    // Cubeを生成
+    private GameObject CreateCube(string objectName)
     {
-        if (navMeshLink == null) return;
+        GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cube.name = objectName;
+        cube.transform.SetParent(transform, false);
 
-        Vector3 start = navMeshLink.startPoint;
-        Vector3 end = navMeshLink.endPoint;
+        Destroy(cube.GetComponent<Collider>());
 
-        start.y = 0f;
-        end.y = height;
+        if (ladderMaterial != null)
+            cube.GetComponent<Renderer>().material = ladderMaterial;
 
-        navMeshLink.startPoint = start;
-        navMeshLink.endPoint = end;
+        return cube;
     }
 
-    /// <summary>
-    /// はしご完成時にリンクを有効化する
-    /// </summary>
+    // 梯子完成
     public void CompleteLadder()
     {
-        if (navMeshLink == null) return;
-
-        navMeshLink.enabled = true;
+        if (navMeshLink != null)
+            navMeshLink.enabled = true;
     }
 }

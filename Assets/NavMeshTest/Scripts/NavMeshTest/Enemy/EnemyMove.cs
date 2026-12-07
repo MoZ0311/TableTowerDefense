@@ -14,13 +14,33 @@ public abstract class EnemyMove : MonoBehaviour
     [SerializeField] protected LayerMask towerLayer;
 
     protected NavMeshAgent agent;
-    protected GameObject target;
+    protected Transform target;
+
+    protected Animator animator;
+
+    protected static readonly int IsWalkHash = Animator.StringToHash("Walk");
+    protected static readonly int SlashHash = Animator.StringToHash("Slash");
+    protected static readonly int AimHash = Animator.StringToHash("Aim");
 
     protected virtual void Awake()
     {
         agent = GetComponent<NavMeshAgent>();
+        animator = GetComponent<Animator>();
         agent.speed = speed;
-        target = GameObject.FindGameObjectWithTag("Tower");
+    }
+
+    /// <summary>
+    /// 共通の初期化処理。
+    /// </summary>
+    protected void InitializeBase(Transform target)
+    {
+        if (target == null)
+        {
+            Debug.LogError("タワーが設定されていません。", this);
+            return;
+        }
+
+        this.target = target;
     }
 
     /// <summary>
@@ -57,6 +77,7 @@ public abstract class EnemyMove : MonoBehaviour
         if (Physics.Raycast(transform.position, direction.normalized, out RaycastHit hit, distance, towerLayer))
         {
             agent.SetDestination(hit.point);
+            animator.SetBool(IsWalkHash, true);
         }
     }
 

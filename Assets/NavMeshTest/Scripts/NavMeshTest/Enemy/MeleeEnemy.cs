@@ -7,10 +7,22 @@ public class MeleeEnemy : EnemyMove
 {
     [Header("近距離攻撃")]
     [SerializeField] private float attackRange = 1f;
+    [SerializeField] private float attackInterval = 1f;
+    [SerializeField] private int attackDamage = 1;
 
-    private void Start()
+    private bool isAttacking;
+    private float nextAttackTime;
+
+    /// <summary>
+    /// 近距離敵を初期化する。
+    /// </summary>
+    public void Init(Transform target)
     {
-        if (target != null) MoveToTower();
+        InitializeBase(target);
+
+        if (this.target == null || agent == null) return;
+
+        MoveToTower();
     }
 
     private void Update()
@@ -22,11 +34,39 @@ public class MeleeEnemy : EnemyMove
         if (distance <= attackRange && CanAttackTarget())
         {
             agent.isStopped = true;
+
+            if (!isAttacking) Attack();
+
             return;
         }
+
+        if (isAttacking) return;
 
         agent.isStopped = false;
 
         if (!agent.pathPending && !agent.hasPath) MoveToTower();
+    }
+
+    private void Attack()
+    {
+        if (Time.time < nextAttackTime) return;
+
+        isAttacking = true;
+        nextAttackTime = Time.time + attackInterval;
+
+        animator.SetBool(IsWalkHash, false);
+        animator.SetTrigger(SlashHash);
+    }
+
+    // Animation Eventから呼び出す
+    public void OnAttackHit()
+    {
+        target.GetComponent<Tower>().TakeDamage(attackDamage);
+    }
+
+    // 攻撃アニメーションの終了時に呼び出す
+    public void OnAttackEnd()
+    {
+        isAttacking = false;
     }
 }
