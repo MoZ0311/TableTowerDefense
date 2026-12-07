@@ -14,9 +14,9 @@ public class ObstacleDetector : MonoBehaviour
 
     [Header("Detection")]
     [SerializeField] int sampleInterval = 4;
+    [SerializeField, Range(0, 255)] int minConfidence = 128;
     [SerializeField] float minObstacleHeight = 0.03f;
     [SerializeField] float maxObstacleHeight = 1;
-
 
     [Header("Settings")]
     [SerializeField] float logInterval = 2;
@@ -29,6 +29,7 @@ public class ObstacleDetector : MonoBehaviour
 
     void Start()
     {
+        // nullチェック
         if (occlusionManager == null ||
             cameraManager == null ||
             arCamera == null ||
@@ -38,58 +39,83 @@ public class ObstacleDetector : MonoBehaviour
             return;
         }
 
-        if (LoaderUtility.GetActiveLoader().GetLoadedSubsystem<XROcclusionSubsystem>() == null)
+        if (debugUI != null)
         {
-            enabled = false;
-            return;
+            debugLabel = debugUI.rootVisualElement.Q<Label>();
         }
-
-        var root = debugUI.rootVisualElement;
-        debugLabel = root.Q<Label>();
     }
 
     void Update()
     {
+        // カメラの内部パラメータ取得
         if (!cameraManager.TryGetIntrinsics(out var intrinsics))
         {
-            debugLabel.text = "could not get intrinsics";
+            SetDebugText("could not get intrinsics");
             return;
         }
 
-        // 解像度チェック
+        // 内部パラメータの解像度チェック
         if (intrinsics.resolution.x <= 0 ||
             intrinsics.resolution.y <= 0)
         {
-            debugLabel.text = "invalid resolution";
+            SetDebugText("Invalid intrinsics resolution");
             return;
         }
 
-        if (!occlusionManager.TryAcquireEnvironmentDepthCpuImage(out var image))
+        // Depth画像を取得
+        if (!occlusionManager.TryAcquireEnvironmentDepthCpuImage(out var depthImage))
         {
-            debugLabel.text = "no image";
+            SetDebugText("no depth image");
             return;
         }
 
-        // imageのDisposeを呼び出すステートメント
-        using (image)
+        // depthImageのDisposeを呼び出すステートメント
+        using (depthImage)
         {
-            if (image.format != XRCpuImage.Format.DepthUint16)
+            // Depth画像のフォーマット確認
+            if (depthImage.format != XRCpuImage.Format.DepthUint16)
             {
-                debugLabel.text = "unsupported image format";
+                SetDebugText($"unsupported depth format: {depthImage.format}");
                 return;
             }
 
-            ReadDepthImage(image, intrinsics);
+            // Confidence画像の取得
+            if (!occlusionManager.TryAcquireEnvironmentDepthConfidenceCpuImage(out var confidenceImage))
+            {
+                SetDebugText("no confidence image");
+                return;
+            }
+
+            // confidenceImageのDisposeを呼び出すステートメント
+            using (confidenceImage)
+            {
+                // confidence画像のフォーマット確認
+                if (confidenceImage.format != XRCpuImage.Format.OneComponent8)
+                {
+                    SetDebugText($"unsupported confidence format: {confidenceImage.format}");
+                    return;
+                }
+
+                // 解像度チェック
+                if (depthImage.width != confidenceImage.width ||
+                depthImage.height != confidenceImage.height)
+                {
+                    SetDebugText("resolution mismatch");
+                    return;
+                }
+                ReadDepthImage(depthImage, confidenceImage, intrinsics);
+            }
         }
     }
 
-    void ReadDepthImage(XRCpuImage image, XRCameraIntrinsics intrinsics)
+    void ReadDepthImage(XRCpuImage depthImage, XRCpuImage confidenceImage, XRCameraIntrinsics intrinsics)
     {
-        XRCpuImage.Plane plane = image.GetPlane(0);
+        XRCpuImage.Plane depthPlane = depthImage.GetPlane(0);
+        XRCpuImage.Plane confidencePlane = confidenceImage.GetPlane(0);
 
         // 深度画像の解像度に合わせて内部パラメータを補正
-        float scaleX = image.width / (float)intrinsics.resolution.x;
-        float scaleY = image.height / (float)intrinsics.resolution.y;
+        float scaleX = depthImage.width / (float)intrinsics.resolution.x;
+        float scaleY = depthImage.height / (float)intrinsics.resolution.y;
 
         float fx = intrinsics.focalLength.x * scaleX;
         float fy = intrinsics.focalLength.y * scaleY;
@@ -99,11 +125,12 @@ public class ObstacleDetector : MonoBehaviour
 
         if (fx <= 0f || fy <= 0f)
         {
-            debugLabel.text = "invalid intrinsics";
+            SetDebugText("invalid intrinsics");
             return;
         }
 
-        int validCount = 0;
+        int validDepthCount = 0;
+        int confidencePassedCount = 0;
         int obstacleCandidateCount = 0;
 
         float minHeight = float.MaxValue;
@@ -111,16 +138,29 @@ public class ObstacleDetector : MonoBehaviour
 
         int interval = Mathf.Max(1, sampleInterval);
 
-        for (int y = 0; y < image.height; y += interval)
+        for (int y = 0; y < depthImage.height; y += interval)
         {
-            for (int x = 0; x < image.width; x += interval)
+            for (int x = 0; x < depthImage.width; x += interval)
             {
-                if (!TryGetDepthMeters(plane, x, y, out float depth))
+                if (!TryGetDepthMeters(depthPlane, x, y, out float depth))
                 {
                     continue;
                 }
 
-                validCount++;
+                validDepthCount++;
+
+                if (!TryGetConfidence(confidencePlane, x, y, out byte confidence))
+                {
+                    continue;
+                }
+
+                // confidenceに応じてフィルタリング
+                if (confidence < minConfidence)
+                {
+                    continue;
+                }
+
+                confidencePassedCount++;
 
                 // 深度画像のピクセルをカメラ座標へ変換
                 float cameraX = (x - cx) * depth / fx;
@@ -160,9 +200,10 @@ public class ObstacleDetector : MonoBehaviour
                 : "No candidates";
 
             debugLabel.text =
-                $"Depth: {image.width}x{image.height}\n" +
+                $"Depth: {depthImage.width}x{depthImage.height}\n" +
                 $"Intrinsics: {intrinsics.resolution}\n" +
-                $"Valid: {validCount}\n" +
+                $"Valid Depth: {validDepthCount}\n" +
+                $"Confidence Passed: {confidencePassedCount}\n" +
                 $"Above Table: {obstacleCandidateCount}\n" +
                 $"Height Range: " + heightText;
             logTimer = logInterval;
@@ -188,11 +229,38 @@ public class ObstacleDetector : MonoBehaviour
 
         // 0は無効な深度値
         if (depthMillimeters == 0)
+        {
             return false;
+        }
 
         // mmからmに変換
         depthMeters = depthMillimeters * 0.001f;
 
         return true;
+    }
+
+    bool TryGetConfidence(XRCpuImage.Plane plane, int x, int y, out byte confidence)
+    {
+        confidence = 0;
+
+        int byteIndex = y * plane.rowStride + x * plane.pixelStride;
+
+        if (byteIndex < 0 ||
+            byteIndex >= plane.data.Length)
+        {
+            return false;
+        }
+
+        confidence = plane.data[byteIndex];
+
+        return true;
+    }
+
+    void SetDebugText(string message)
+    {
+        if (debugLabel != null)
+        {
+            debugLabel.text = message;
+        }
     }
 }
