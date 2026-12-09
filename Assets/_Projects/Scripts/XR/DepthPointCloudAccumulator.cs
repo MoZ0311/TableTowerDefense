@@ -15,6 +15,7 @@ public class DepthPointCloudAccumulator : MonoBehaviour
     readonly Dictionary<VoxelKey, VoxelData> voxels = new();
 
     public int PointCount => voxels.Count;
+    public int Revision { get; private set; }
 
     /// <summary>
     /// ワールド座標の点をボクセルに登録する
@@ -22,26 +23,26 @@ public class DepthPointCloudAccumulator : MonoBehaviour
     public bool AddPoint(Vector3 worldPoint)
     {
         VoxelKey key = new(
-            Mathf.FloorToInt(worldPoint.x / voxelSize),
-            Mathf.FloorToInt(worldPoint.y / voxelSize),
-            Mathf.FloorToInt(worldPoint.z / voxelSize)
+        Mathf.FloorToInt(worldPoint.x / voxelSize),
+        Mathf.FloorToInt(worldPoint.y / voxelSize),
+        Mathf.FloorToInt(worldPoint.z / voxelSize)
         );
 
-        // 既存ボクセルなら平均位置を更新
         if (voxels.TryGetValue(key, out VoxelData data))
         {
             data.Add(worldPoint, maxSamplesPerVoxel);
             voxels[key] = data;
 
+            Revision++;
             return true;
         }
 
-        // 新規ボクセル数が上限に達している
         if (voxels.Count >= maxVoxelCount)
             return false;
 
         voxels.Add(key, new VoxelData(worldPoint));
 
+        Revision++;
         return true;
     }
 
@@ -67,6 +68,7 @@ public class DepthPointCloudAccumulator : MonoBehaviour
     public void Clear()
     {
         voxels.Clear();
+        Revision++;
     }
 
     readonly struct VoxelKey : IEquatable<VoxelKey>
